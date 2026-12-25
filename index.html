@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Expenses</title><link rel="manifest" href="app.json"><meta name="theme-color" content="#14532d">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14211a;--mute:#607067;--acc:#14713d;--on:#fff;--line:#d5ded8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1410;--card:#172019;--ink:#eaf2ec;--mute:#99aa9f;--acc:#5fd08c;--on:#06200f;--line:#2b3a30;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#14532d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 14px 14px}h1{margin:0 0 8px;font-size:1.4rem}
+main{max-width:600px;margin:auto;padding:12px}
+select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px}
+input{width:100%;margin-bottom:8px}header input,header select{margin:0;min-width:0;width:100%}.per{display:flex;gap:8px}header p{margin:8px 0 0;font-size:.85rem;opacity:.85}[hidden]{display:none!important}
+.sum,.tabs{display:flex;gap:8px}.sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:1.05rem;color:var(--ink);overflow-wrap:anywhere}.tabs{margin:12px 0}.tabs button{flex:1}
+button[aria-pressed=true],.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}.p,.w{width:100%}.w{margin-top:12px}
+table{width:100%;border-collapse:collapse;margin-top:12px;background:var(--card);font-size:.85rem}
+th,td{border:1px solid var(--line);padding:7px 5px;text-align:left;overflow-wrap:anywhere}th{background:var(--acc);color:var(--on)}
+.n{text-align:right}.day td,.tot td{font-weight:700;background:var(--bg)}td button{padding:2px 8px}
+</style></head><body>
+<header><h1>My Expenses</h1><div class="per"><select id="p" aria-label="Period"><option value="w">Week</option><option value="m" selected>Month</option><option value="q">Quarter</option><option value="y">Year</option><option value="c">Custom</option></select><input id="mo" type="date" aria-label="Any date in period"><input id="to" type="date" aria-label="To date" hidden></div><p id="rg"></p></header><main>
+<div class="sum"><div>Income<b id="si"></b></div><div>Expenses<b id="se"></b></div><div>Balance<b id="sb"></b></div></div>
+<div class="tabs"><button id="te" aria-pressed="true">Expenses</button><button id="ti" aria-pressed="false">Income</button></div>
+<form id="f"><input id="d" type="date" required aria-label="Date"><input id="t" required aria-label="Description">
+<input id="c" placeholder="Category (optional)" aria-label="Category"><input id="a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Amount" required aria-label="Amount">
+<button class="p" id="sv">Add</button></form><div id="list"></div><button class="w" id="ex">Download for Excel</button></main>
+<script>
+var K='myexpenses',rows=[],type='e',edit=null;
+try{rows=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+function $(i){return document.getElementById(i)}
+function today(){var a=new Date();return new Date(a-a.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function save(){try{localStorage.setItem(K,JSON.stringify(rows))}catch(e){alert('Could not save on this phone')}}
+function money(v){return v.toLocaleString('en-US',{maximumFractionDigits:2})}
+function iso(a){return new Date(a-a.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function range(){var p=$('p').value,v=$('mo').value,a=new Date(v+'T12:00'),y=a.getFullYear(),m=a.getMonth();
+if(p=='c'){var t=$('to').value;return v<=t?[v,t]:[t,v]}
+if(p=='w'){var s=new Date(a);s.setDate(a.getDate()-(a.getDay()+6)%7);var e=new Date(s);e.setDate(s.getDate()+6);return[iso(s),iso(e)]}
+if(p=='y')return[y+'-01-01',y+'-12-31'];var f=p=='q'?m-m%3:m;return[iso(new Date(y,f,1,12)),iso(new Date(y,f+(p=='q'?3:1),0,12))]}
+function nice(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+function month(){var g=range();return rows.filter(function(r){return r.d>=g[0]&&r.d<=g[1]}).sort(function(a,b){return a.d.localeCompare(b.d)})}
+function sum(l,k){return l.reduce(function(s,r){return r.k==k?s+Math.round(r.a*100):s},0)/100}
+function tr(cells,cls){var r=document.createElement('tr');if(cls)r.className=cls;cells.forEach(function(v,i){var c=document.createElement(r.className=='head'?'th':'td');if(v instanceof Node)c.append(v);else c.textContent=v;r.append(c)});return r}
+function btn(n,f){var b=document.createElement('button');b.textContent=n;b.onclick=f;return b}
+function draw(){var g=range();$('rg').textContent=nice(g[0])+' to '+nice(g[1]);var m=month(),l=m.filter(function(r){return r.k==type}),inc=sum(m,'i'),exp=sum(m,'e');
+$('si').textContent=money(inc);$('se').textContent=money(exp);$('sb').textContent=money(Math.round((inc-exp)*100)/100);
+var tb=document.createElement('table');tb.append(tr(['Date',type=='e'?'Expense':'Source','Category','Amount',''],'head'));
+l.forEach(function(r,i){var act=document.createElement('span');
+act.append(btn('✎',function(){edit=r;$('d').value=r.d;$('t').value=r.t;$('c').value=r.c;$('a').value=r.a;$('sv').textContent='Update';scrollTo(0,0)}),
+btn('✕',function(){var b=this;if(b.textContent=='✕'){b.textContent='Sure?';return}rows.splice(rows.indexOf(r),1);save();reset()}));
+var row=tr([r.d.slice(8)+'/'+r.d.slice(5,7),r.t,r.c,money(r.a),act]);row.children[3].className='n';tb.append(row);
+if(!l[i+1]||l[i+1].d!=r.d)tb.append(tr(['','Day total','',money(sum(l.filter(function(x){return x.d==r.d}),type)),''],'day'))});
+tb.append(tr(['','Total','',money(sum(l,type)),''],'tot'));$('list').replaceChildren(tb)}
+function reset(){edit=null;$('f').reset();var t=today();var g=range();$('d').value=t>=g[0]&&t<=g[1]?t:g[0];$('sv').textContent=type=='e'?'Add expense':'Add income';$('t').placeholder=type=='e'?'What did you spend on?':'Income source';draw()}
+function tab(k){type=k;$('te').setAttribute('aria-pressed',k=='e');$('ti').setAttribute('aria-pressed',k=='i');reset()}
+$('te').onclick=function(){tab('e')};$('ti').onclick=function(){tab('i')};
+$('mo').onchange=$('to').onchange=function(){if(!this.value)this.value=today();reset()};
+$('p').onchange=function(){var c=this.value=='c';$('to').hidden=!c;if(c){$('mo').value=today().slice(0,8)+'01';$('to').value=today()}reset()};
+$('f').onsubmit=function(e){e.preventDefault();var r={k:type,d:$('d').value,t:$('t').value,c:$('c').value,a:Number($('a').value)};
+if(edit)rows.splice(rows.indexOf(edit),1);rows.push(r);save();var g=range();if(r.d<g[0]||r.d>g[1]){if($('p').value!='c')$('mo').value=r.d;else if(r.d<g[0]){$('mo').value=r.d;$('to').value=g[1]}else{$('mo').value=g[0];$('to').value=r.d}}reset()};
+$('ex').onclick=function(){function q(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+var m=month(),csv='\ufeffType,Date,Description,Category,Amount\n'+m.map(function(r){return [r.k=='e'?'Expense':'Income',r.d,q(r.t),q(r.c),r.a].join(',')}).join('\n')+'\n,,Total income,,'+sum(m,'i')+'\n,,Total expenses,,'+sum(m,'e');
+var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='expenses-'+range().join('-to-')+'.csv';a.click()};
+$('mo').value=today();reset();
+</script></body></html>
